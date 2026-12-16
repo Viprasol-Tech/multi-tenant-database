@@ -5,6 +5,8 @@ Part of Multi Tenant Database by Viprasol Tech Private Limited (https://viprasol
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from multitenant import (
@@ -114,6 +116,30 @@ def test_same_id_isolated_across_tenants(store: InMemoryTenantStore) -> None:
         store.insert({"v": "a"}, id="shared-1")
     with tenant_scope("globex"), pytest.raises(CrossTenantAccessError):
         store.get("shared-1")
+
+
+def test_tenant_cannot_insert_over_other_tenants_id(store: InMemoryTenantStore) -> None:
+    with tenant_scope("acme"):
+        store.insert({"v": "a"}, id="shared-1")
+    with tenant_scope("globex"):
+        with pytest.raises(CrossTenantAccessError) as exc:
+            store.insert({"v": "b"}, id="shared-1")
+        assert store.count() == 0
+    assert exc.value.acting_tenant == "globex"
+    assert exc.value.owner_tenant == "acme"
+    # acme's data is untouched.
+    with tenant_scope("acme"):
+        assert store.get("shared-1").data == {"v": "a"}
+
+
+def test_duplicate_id_within_tenant_still_raises_integrity_error(
+    store: InMemoryTenantStore,
+) -> None:
+    with tenant_scope("acme"):
+        store.insert({"v": 1}, id="dup")
+        with pytest.raises(sqlite3.IntegrityError):
+            store.insert({"v": 2}, id="dup")
+        assert store.get("dup").data == {"v": 1}
 
 
 def test_isolation_holds_across_threads() -> None:

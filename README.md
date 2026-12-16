@@ -23,7 +23,7 @@ Picking — and correctly implementing — a tenancy model is the highest-levera
 - 🧭 **Ambient `TenantContext`** — contextvar-based, thread- and async-safe, with nesting and guaranteed restore.
 - 🗃️ **Three strategies, one repo** — shared-table + RLS, schema-per-tenant, database-per-tenant.
 - 🐘 **Real Postgres RLS SQL** — production DDL and `FORCE ROW LEVEL SECURITY` policies in `/sql`.
-- 🧪 **Offline-first** — an in-memory enforcing store means 19 isolation tests run with zero infra.
+- 🧪 **Offline-first** — an in-memory enforcing store means 21 isolation tests run with zero infra.
 - 🔌 **Lazy psycopg backend** — bind `app.tenant_id` to a live session only when you actually have a DB.
 - 📊 **Strategy comparison API** — programmatic profiles for isolation, cost, blast radius, and fit.
 - 🧰 **Strict tooling** — ruff, mypy `--strict`, pytest, multi-OS CI.
@@ -38,7 +38,7 @@ cd multi-tenant-database
 pip install -e ".[dev]"
 
 python examples/demo.py        # runs fully offline
-python -m pytest               # 19 isolation tests, no database
+python -m pytest               # 21 isolation tests, no database
 ```
 
 ## 🧩 Strategy comparison

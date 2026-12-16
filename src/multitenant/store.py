@@ -49,16 +49,26 @@ class InMemoryTenantStore:
     # -- writes ---------------------------------------------------------------
 
     def insert(self, data: dict[str, Any], *, id: str | None = None) -> Record:
-        """Insert a row owned by the active tenant."""
+        """Insert a row owned by the active tenant.
+
+        Raises :class:`CrossTenantAccessError` if ``id`` is already taken by
+        another tenant's row, or :class:`sqlite3.IntegrityError` if the active
+        tenant already has a row with that id.
+        """
         import json
 
         tenant = current_tenant()
         record = Record(id=id or uuid.uuid4().hex, tenant_id=tenant.tenant_id, data=dict(data))
         with self._lock:
-            self._conn.execute(
-                f"INSERT INTO {self._table} (id, tenant_id, data) VALUES (?, ?, ?)",
-                (record.id, record.tenant_id, json.dumps(record.data)),
-            )
+            try:
+                self._conn.execute(
+                    f"INSERT INTO {self._table} (id, tenant_id, data) VALUES (?, ?, ?)",
+                    (record.id, record.tenant_id, json.dumps(record.data)),
+                )
+            except sqlite3.IntegrityError:
+                self._conn.rollback()
+                self._fetch_owned(record.id)  # raises if another tenant owns the id
+                raise
             self._conn.commit()
         return record
 
